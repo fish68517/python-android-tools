@@ -1,0 +1,37 @@
+06-11 19:20:45.427  6347  6404 D com.patac.hmi.display.mirror-PatacMirrorViewModel: 
+foreground activity changed displayId=0 
+current=com.arcvideo.car.iqy.video/com.arcvideo.car.play.acivity.PlayerActivity 
+new=com.patac.hmi.media/.AliasNameQQ packageName=com.patac.hmi.media className=com.patac.hmi.media.AliasNameQQ appType=normal trigger=TASK_UTILS 
+oldAudioSourceAlias=null newAudioSourceAlias=null
+
+06-11 19:19:42.808  6347  6347 I com.patac.hmi.display.mirror-WindowManagerUtil: showCommonWindow displayId is 0
+06-11 19:20:27.646  6347  6347 I com.patac.hmi.display.mirror-WindowManagerUtil: showCommonWindow displayId is 0
+
+流程通过：onTopActivityChanged ---》notifyFullScreenInfo 会向所有注册的监听分发
+1：calculateIndex 计算 （必须保证这个逻辑畅通，否则会出现：悬浮窗消失和隐藏异常和清理残留的投屏异常）
+06-11 19:21:00.938  6347  8303 D com.patac.hmi.display.mirror-PatacFullScreenController: calculateIndex displayId=0 
+packageName=com.arcvideo.car.iqy.video windowState=0 decision=REPLACE_FOREGROUND_APP dispatch=true indexBefore=[1,0,0] indexAfter=[1,0,0] mapBefore=[{com.patac.hmi.media=0},{},{}] 
+mapAfter=[{com.arcvideo.car.iqy.video=0},{},{}]
+2：((MirrorSurfaceRepository) mFullScreenProxy).notifyFullScreenInfo(fullScreenInfo)---》PatacShareWindowController.mSetFullScreenInfoChangeObservableUseCase
+06-11 19:21:00.952  6347  6347 I com.patac.hmi.display.mirror-WindowManagerUtil: showCommonWindow displayId is 
+	
+06-11 19:20:00.905  6347  6347 I com.patac.hmi.display.mirror-WindowManagerUtil: showMirrorWindow displayId is 0
+06-11 19:20:45.473  6347  6347 I com.patac.hmi.display.mirror-WindowManagerUtil: showMirrorWindow displayId is 
+2-2: PatacMirrorSurfaceViewModel.mSetFullScreenInfoChangeObservableUseCase 通过 mFullScreenListEmitter 遍历所有的注册
+06-11 19:21:01.244  6347  6347 I com.patac.hmi.display.mirror-PatacMirrorSurfaceViewModel: removeMirrorTargets reason=SOURCE_PACKAGE_CHANGED sourceDisplayId=0 
+oldPackage=com.patac.hmi.media newPackage=com.arcvideo.car.iqy.video targetDisplayIds=[4]
+2-3 ：HUD 相关 
+
+06-11 19:21:01.491  6347  8303 D com.patac.hmi.display.mirror-PatacFullScreenController: calculateIndex displayId=0 
+packageName=com.patac.hmi.media windowState=1 decision=IGNORE_STALE_HIDE dispatch=false indexBefore=[1,0,0] indexAfter=[1,0,0] 
+mapBefore=[{com.arcvideo.car.iqy.video=0},{},{}] mapAfter=[{com.arcvideo.car.iqy.video=0},{},{}]
+
+问题1：由于爱奇艺先到达show， qq后达到hide ，decision=IGNORE_STALE_HIDE ，中断了 后面 createFullScreenInfo() 流程，此流程是决定 悬浮窗的
+通过 Observable来发射事件流程，PatacShareWindowController 的 mSetFullScreenInfoChangeObservableUseCase 无法执行：hideMirrorWindow无法执行
+
+结论1：后续需要按照之前说的，给每个应用维持 Session会话 （每个应用就是 对应自己的窗口悬浮窗，自己的投屏镜像）
+`IGNORE_STALE_HIDE` 本身不能取消。它用于防止旧应用迟到的 HIDE 把新应用的有效悬浮窗
+一起关闭。如果恢复派发 stale HIDE，当两个应用都使用同一种窗口类型时，旧 HIDE 可能直接删除新应用刚显示的窗口
+
+修改：
+  
