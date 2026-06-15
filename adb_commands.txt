@@ -59,10 +59,19 @@ adb shell "chown root:root {SYSTEM_APK_PATH}"
 adb shell "restorecon {SYSTEM_APK_PATH}"
 adb shell sync
 
-五、重启设备
+五. 重启应用或服务
 --------------------------------
 
-adb reboot
+安装后建议重启应用进程，避免旧进程继续使用旧 assets：
+
+```powershell
+adb shell am force-stop com.patac.hmi.display.mirror
+```
+
+如果现场允许手动启动服务，可以尝试：
+
+```powershell
+adb shell am startservice -n com.patac.hmi.display.mirror/.presentation.service.PatacDisplayMirrorService
 
 六、重启后检查是否替换成功
 --------------------------------
@@ -72,11 +81,28 @@ adb shell "pm path com.patac.hmi.display.mirror"
 
 七、如果替换后应用不生效，可清理 oat 编译缓存
 --------------------------------
-
 adb root
 adb remount
 adb shell "rm -rf {SYSTEM_APK_DIR}/oat"
 adb reboot
+
+八. 打包指令
+------------------------------------------
+在项目根目录执行：
+```powershell
+cd D:\VCS\Android\SGMDisplayMirror
+```
+完整打 Buick Debug APK：
+```powershell
+.\gradlew.bat :presentation:assembleBuickDebug --no-daemon
+```
+如果怀疑中间产物缓存导致 `config.json` 没更新，使用更干净的命令：
+```powershell
+.\gradlew.bat clean :presentation:assembleBuickDebug --no-daemon
+```
+或者强制重新执行 task：
+```powershell
+.\gradlew.bat :presentation:assembleBuickDebug --rerun-tasks --no-daemon
 
 注意事项
 --------------------------------

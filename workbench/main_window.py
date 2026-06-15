@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QInputDialog,  # <--- 增加这行
     QLabel,
     QLineEdit,
     QMainWindow,
@@ -216,9 +217,14 @@ class MainWindow(QMainWindow):
         quick_layout = QVBoxLayout(quick_actions)
         clear_output_button = QPushButton("清除输出")
         clear_output_button.clicked.connect(self.clear_output)
+        # 新增搜索输出按钮
+        search_output_button = QPushButton("搜索输出")
+        search_output_button.clicked.connect(self.search_output)
+
         show_adb_commands_button = QPushButton("查看 ADB 指令")
         show_adb_commands_button.clicked.connect(self.show_adb_commands)
         quick_layout.addWidget(clear_output_button)
+        quick_layout.addWidget(search_output_button)  # <--- 添加搜索按钮到布局
         quick_layout.addWidget(show_adb_commands_button)
         quick_layout.addStretch(1)
         layout.addWidget(quick_actions)
@@ -673,3 +679,11 @@ class MainWindow(QMainWindow):
             self.device_worker.wait(12000)
         self.log_capture.close(delete=True)
         super().closeEvent(event)
+
+
+    # --- 3. 在 MainWindow 类中增加 search_output 方法 ---
+    def search_output(self) -> None:
+        text, ok = QInputDialog.getText(self, "搜索输出", "请输入要搜索的内容：")
+        if ok:
+            # 无论 text 是否为空都调用，以支持清空搜索词时取消高亮
+            self.output.search_and_highlight(text)

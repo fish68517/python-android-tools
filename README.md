@@ -66,36 +66,70 @@ tests/
 ```powershell
 cd E:\tools\sgm_display_mirror_workbench
 python -m venv .venv
-.\.venv\Scripts\pip.exe install -r requirements.txt
-copy config.example.json config.json
+.\.venv\Scripts\python.exe -m pip install -r .\requirements.txt
+Copy-Item .\config.example.json .\config.json
 ```
+
+注意：
+
+- 命令需要在 `E:\tools\sgm_display_mirror_workbench` 根目录执行。
+- 不要先 `cd .\.venv\Scripts` 再执行 `pip install -r requirements.txt`，因为
+  `requirements.txt` 在工作台根目录，不在 `Scripts` 目录里。
 
 ## 启动
 
 ```powershell
+cd E:\tools\sgm_display_mirror_workbench
 .\.venv\Scripts\python.exe main.py
 ```
 
 ## 打包 EXE
 
 ```powershell
-.\.venv\Scripts\pip.exe install pyinstaller
-.\.venv\Scripts\pyinstaller.exe --noconfirm --onefile --windowed --name SGMDisplayMirrorWorkbench main.py
+cd E:\tools\sgm_display_mirror_workbench
+.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\pyinstaller.exe --noconfirm --clean SGMDisplayMirrorWorkbench.spec
 ```
 
+如果需要同时生成 `SGMDisplayMirrorWorkbench-updated.exe`：
 
+```powershell
 cd E:\tools\sgm_display_mirror_workbench
-dir
-python -m venv gui_display_mirror
-.\gui_display_mirror\Scripts\pip.exe install -r requirements.txt
-.\gui_display_mirror\Scripts\pip.exe install pyinstaller
+.\.venv\Scripts\pyinstaller.exe --noconfirm --clean SGMDisplayMirrorWorkbench-updated.spec
+```
 
-.\gui_display_mirror\Scripts\pyinstaller.exe --noconfirm --onefile --windowed --name SGMDisplayMirrorWorkbench main.py
+如果你更习惯单独的打包虚拟环境，也可以这样做：
+
+```powershell
+cd E:\tools\sgm_display_mirror_workbench
+python -m venv gui_display_mirror
+.\gui_display_mirror\Scripts\python.exe -m pip install -r .\requirements.txt
+.\gui_display_mirror\Scripts\python.exe -m pip install pyinstaller
+.\gui_display_mirror\Scripts\pyinstaller.exe --noconfirm --clean SGMDisplayMirrorWorkbench.spec
+```
 
 ## 测试
 
 ```powershell
+cd E:\tools\sgm_display_mirror_workbench
 .\gui_display_mirror\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+## 常见问题
+
+- `No module named tool_venv`
+  这不是当前 README 里的命令，通常是手误把 `venv` 写成了别的模块名，或执行了历史命令。
+- `Could not open requirements file`
+  这通常是因为当前目录不在工作台根目录。先执行：
+
+```powershell
+cd E:\tools\sgm_display_mirror_workbench
+```
+
+然后再运行：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r .\requirements.txt
 ```
 
 ## 说明

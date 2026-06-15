@@ -125,7 +125,7 @@ def system_apk_adb_commands(
     local_apk: str = r"E:\SGMDisplayMirror\presentation\build\outputs\apk\buick\debug\SGMDisplayMirror-buick.apk",
 ) -> str:
     """Read and render the editable, display-only ADB command template."""
-    configured_path = Path(template_path) if template_path else _bundled_adb_template()
+    configured_path = _resolve_adb_template_path(template_path)
     if not configured_path.is_file():
         bundled_path = _bundled_adb_template()
         if bundled_path.is_file() and bundled_path != configured_path:
@@ -153,3 +153,17 @@ def system_apk_adb_commands(
 def _bundled_adb_template() -> Path:
     bundle_root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
     return bundle_root / "adb_commands.txt"
+
+
+def _resolve_adb_template_path(template_path: str | Path | None) -> Path:
+    if template_path is None:
+        return _bundled_adb_template()
+
+    configured_path = Path(template_path)
+    # When the frozen EXE runs from `dist`, prefer the editable repo-level
+    # template one directory above so source changes take effect immediately.
+    if getattr(sys, "frozen", False) and configured_path.parent.name.lower() == "dist":
+        repo_level_template = configured_path.parent.parent / configured_path.name
+        if repo_level_template.is_file():
+            return repo_level_template
+    return configured_path

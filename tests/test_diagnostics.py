@@ -1,3 +1,4 @@
+import sys
 import unittest
 import subprocess
 from datetime import datetime
@@ -14,7 +15,10 @@ from workbench.constants import (
 )
 from workbench.config import WorkbenchConfig
 from workbench.device_control import AdbDeviceController, parse_package_apk_path
-from workbench.diagnostics import summarize_top_activities, system_apk_adb_commands
+from workbench.diagnostics import (
+    summarize_top_activities,
+    system_apk_adb_commands,
+)
 from workbench.log_capture import LogCaptureSession, default_log_filename
 
 
@@ -164,6 +168,25 @@ class AdbCommandTemplateTest(unittest.TestCase):
             "second /system/app/SGMDisplayMirror/SGMDisplayMirror.apk",
             second,
         )
+
+    def test_frozen_dist_prefers_repo_level_template(self) -> None:
+        frozen_before = getattr(sys, "frozen", None)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            dist = root / "dist"
+            dist.mkdir()
+            (root / "adb_commands.txt").write_text("repo template", encoding="utf-8")
+            (dist / "adb_commands.txt").write_text("dist template", encoding="utf-8")
+            sys.frozen = True
+            rendered = system_apk_adb_commands(dist / "adb_commands.txt")
+
+        if frozen_before is None:
+            delattr(sys, "frozen")
+        else:
+            sys.frozen = frozen_before
+
+        self.assertIn("repo template", rendered)
+        self.assertNotIn("dist template", rendered)
 
 
 class ToolCommandBuilderTest(unittest.TestCase):
