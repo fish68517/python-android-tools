@@ -89,3 +89,31 @@ class LocalApkAnalysisDialog(QDialog):
 
     def query(self) -> str:
         return self.query_input.text().strip()
+
+
+class AdbCommandEditorDialog(QDialog):
+    def __init__(self, parent=None, initial_text: str = ""):
+        super().__init__(parent)
+        self.setWindowTitle("回写指令")
+        self.resize(820, 560)
+
+        layout = QVBoxLayout(self)
+
+        self.editor = QPlainTextEdit()
+        self.editor.setPlainText(initial_text)
+        self.editor.setPlaceholderText(
+            "请输入或编辑 adb_commands.txt 的内容。支持多行。"
+        )
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save
+            | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        layout.addWidget(self.editor)
+        layout.addWidget(buttons)
+
+    def content(self) -> str:
+        return self.editor.toPlainText()

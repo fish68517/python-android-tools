@@ -39,7 +39,7 @@ from .emulator_tools import (
 )
 from .file_transfer import FileTransferDialog
 from .log_capture import LogCaptureSession, default_log_filename
-from .widgets import LocalApkAnalysisDialog, OutputConsole
+from .widgets import AdbCommandEditorDialog, LocalApkAnalysisDialog, OutputConsole
 from .workers import (
     CommandWorker,
     DeviceWorkflowWorker,
@@ -272,6 +272,8 @@ class MainWindow(QMainWindow):
 
         show_adb_commands_button = QPushButton("查看 ADB 指令")
         show_adb_commands_button.clicked.connect(self.show_adb_commands)
+        edit_adb_commands_button = QPushButton("回写指令")
+        edit_adb_commands_button.clicked.connect(self.edit_adb_commands)
         wifi_transfer_button = QPushButton("WiFi 传输")
         wifi_transfer_button.clicked.connect(self.open_wifi_transfer)
         bluetooth_transfer_button = QPushButton("蓝牙传输")
@@ -283,6 +285,7 @@ class MainWindow(QMainWindow):
         quick_layout.addWidget(clear_output_button)
         quick_layout.addWidget(search_output_button)  # <--- 添加搜索按钮到布局
         quick_layout.addWidget(show_adb_commands_button)
+        quick_layout.addWidget(edit_adb_commands_button)
         quick_layout.addWidget(wifi_transfer_button)
         quick_layout.addWidget(bluetooth_transfer_button)
         quick_layout.addWidget(launch_aaos_button)
@@ -532,6 +535,39 @@ class MainWindow(QMainWindow):
                 self.root / "adb_commands.txt",
                 self.apk_path.text().strip(),
             ),
+        )
+
+    def edit_adb_commands(self) -> None:
+        template_path = self.root / "adb_commands.txt"
+        try:
+            initial_text = template_path.read_text(encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.critical(
+                self,
+                "打开失败",
+                f"无法读取 adb_commands.txt：\n{template_path}\n\n{exc}",
+            )
+            return
+
+        dialog = AdbCommandEditorDialog(self, initial_text)
+        if dialog.exec() != dialog.DialogCode.Accepted:
+            return
+
+        try:
+            template_path.write_text(dialog.content(), encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.critical(
+                self,
+                "保存失败",
+                f"无法写回 adb_commands.txt：\n{template_path}\n\n{exc}",
+            )
+            return
+
+        self.append_output("adb commands", f"saved: {template_path}")
+        QMessageBox.information(
+            self,
+            "保存完成",
+            f"已写回 adb_commands.txt：\n{template_path}",
         )
 
     def refresh_avds(self) -> None:
