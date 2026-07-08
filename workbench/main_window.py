@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -24,12 +25,21 @@ from PyQt6.QtWidgets import (
 )
 
 from .commands import CommandRequest, ToolCommandBuilder
-from .apk_analysis import discover_aapt2
+from .apk_analysis import analyze_local_apk as analyze_local_apk_file, discover_aapt2
 from .config import WorkbenchConfig
 from .device_control import AdbDeviceController
 from .diagnostics import system_apk_adb_commands
+from .emulator_tools import (
+    DEFAULT_AVD_HOME,
+    apply_avd_environment,
+    discover_emulator,
+    guess_avd_names,
+    launch_emulator,
+    list_avds,
+)
+from .file_transfer import FileTransferDialog
 from .log_capture import LogCaptureSession, default_log_filename
-from .widgets import OutputConsole
+from .widgets import LocalApkAnalysisDialog, OutputConsole
 from .workers import (
     CommandWorker,
     DeviceWorkflowWorker,
@@ -44,6 +54,7 @@ class MainWindow(QMainWindow):
         self.root = root
         self.config = WorkbenchConfig(root)
         self.workers: list[CommandWorker] = []
+        self.transfer_dialogs: list[FileTransferDialog] = []
         self.logcat_worker: LogcatWorker | None = None
         self.device_worker: DeviceWorkflowWorker | None = None
         self.log_capture = LogCaptureSession()
@@ -60,6 +71,7 @@ class MainWindow(QMainWindow):
         operations_layout = QVBoxLayout(operations)
         operations_layout.setContentsMargins(0, 0, 0, 0)
         operations_layout.addWidget(self.build_paths_group())
+        operations_layout.addWidget(self.build_emulator_group())
         operations_layout.addWidget(self.build_apk_deploy_group())
         operations_layout.addWidget(self.build_scrcpy_group())
         operations_layout.addWidget(self.build_debug_group())
@@ -112,6 +124,40 @@ class MainWindow(QMainWindow):
         layout.setColumnStretch(1, 1)
         return group
 
+    def build_emulator_group(self) -> QGroupBox:
+        group = QGroupBox("Android 模拟器")
+        layout = QGridLayout(group)
+        self.emulator_path = QLineEdit()
+        self.avd_home_path = QLineEdit()
+        self.aaos_avd_combo = QComboBox()
+        self.aaos_avd_combo.setEditable(True)
+        self.phone_avd_combo = QComboBox()
+        self.phone_avd_combo.setEditable(True)
+        browse_emulator = QPushButton("选择 emulator")
+        browse_emulator.clicked.connect(self.browse_emulator)
+        browse_avd_home = QPushButton("选择 AVD 目录")
+        browse_avd_home.clicked.connect(self.browse_avd_home)
+        refresh_avds = QPushButton("刷新 AVD")
+        refresh_avds.clicked.connect(self.refresh_avds)
+        apply_avd_env = QPushButton("应用 AVD 环境")
+        apply_avd_env.clicked.connect(self.apply_avd_environment_setting)
+
+        layout.addWidget(QLabel("emulator.exe"), 0, 0, 1, 2)
+        layout.addWidget(self.emulator_path, 1, 0)
+        layout.addWidget(browse_emulator, 1, 1)
+        layout.addWidget(QLabel("ANDROID_AVD_HOME"), 2, 0, 1, 2)
+        layout.addWidget(self.avd_home_path, 3, 0)
+        layout.addWidget(browse_avd_home, 3, 1)
+        layout.addWidget(QLabel("AAOS AVD"), 4, 0, 1, 2)
+        layout.addWidget(self.aaos_avd_combo, 5, 0, 1, 2)
+        layout.addWidget(QLabel("手机 AVD"), 6, 0, 1, 2)
+        layout.addWidget(self.phone_avd_combo, 7, 0, 1, 2)
+        layout.addWidget(refresh_avds, 8, 0)
+        layout.addWidget(apply_avd_env, 8, 1)
+        layout.setColumnStretch(0, 3)
+        layout.setColumnStretch(1, 1)
+        return group
+
     def build_apk_deploy_group(self) -> QGroupBox:
         group = QGroupBox("SGMDisplayMirror APK 部署")
         layout = QGridLayout(group)
@@ -120,11 +166,14 @@ class MainWindow(QMainWindow):
         browse_apk.clicked.connect(self.browse_apk)
         self.push_apk_button = QPushButton("push apk")
         self.push_apk_button.clicked.connect(self.push_apk)
+        self.analyze_local_apk_button = QPushButton("分析本地 APK")
+        self.analyze_local_apk_button.clicked.connect(self.analyze_local_apk)
 
         layout.addWidget(QLabel("本地 APK"), 0, 0, 1, 2)
         layout.addWidget(self.apk_path, 1, 0, 1, 2)
         layout.addWidget(browse_apk, 2, 0)
         layout.addWidget(self.push_apk_button, 2, 1)
+        layout.addWidget(self.analyze_local_apk_button, 3, 0, 1, 2)
         return group
 
     def build_scrcpy_group(self) -> QGroupBox:
@@ -213,7 +262,7 @@ class MainWindow(QMainWindow):
 
         quick_actions = QGroupBox("快捷操作")
         quick_actions.setMinimumWidth(130)
-        quick_actions.setMaximumWidth(170)
+        quick_actions.setMaximumWidth(190)
         quick_layout = QVBoxLayout(quick_actions)
         clear_output_button = QPushButton("清除输出")
         clear_output_button.clicked.connect(self.clear_output)
@@ -223,9 +272,21 @@ class MainWindow(QMainWindow):
 
         show_adb_commands_button = QPushButton("查看 ADB 指令")
         show_adb_commands_button.clicked.connect(self.show_adb_commands)
+        wifi_transfer_button = QPushButton("WiFi 传输")
+        wifi_transfer_button.clicked.connect(self.open_wifi_transfer)
+        bluetooth_transfer_button = QPushButton("蓝牙传输")
+        bluetooth_transfer_button.clicked.connect(self.open_bluetooth_transfer)
+        launch_aaos_button = QPushButton("启动 AAOS 模拟器")
+        launch_aaos_button.clicked.connect(self.launch_aaos_emulator)
+        launch_phone_button = QPushButton("启动手机模拟器")
+        launch_phone_button.clicked.connect(self.launch_phone_emulator)
         quick_layout.addWidget(clear_output_button)
         quick_layout.addWidget(search_output_button)  # <--- 添加搜索按钮到布局
         quick_layout.addWidget(show_adb_commands_button)
+        quick_layout.addWidget(wifi_transfer_button)
+        quick_layout.addWidget(bluetooth_transfer_button)
+        quick_layout.addWidget(launch_aaos_button)
+        quick_layout.addWidget(launch_phone_button)
         quick_layout.addStretch(1)
         layout.addWidget(quick_actions)
         return group
@@ -238,6 +299,16 @@ class MainWindow(QMainWindow):
         discovered_aapt2 = discover_aapt2(configured_aapt2, (self.root,))
         self.aapt2_path.setText(
             str(discovered_aapt2) if discovered_aapt2 else configured_aapt2
+        )
+        avd_home_value = data.get("android_avd_home", "") or str(DEFAULT_AVD_HOME)
+        self.avd_home_path.setText(avd_home_value)
+        configured_emulator = data.get("emulator_path", "")
+        discovered_emulator = discover_emulator(
+            configured_emulator,
+            Path(avd_home_value),
+        )
+        self.emulator_path.setText(
+            str(discovered_emulator) if discovered_emulator else configured_emulator
         )
         self.apk_path.setText(
             self.default_apk_path()
@@ -254,12 +325,17 @@ class MainWindow(QMainWindow):
                 f"{item.get('name')} ({item.get('display_id')})",
                 item.get("display_id"),
             )
+        self.refresh_avds()
 
     def save_config(self) -> None:
         data = dict(self.config.data)
         data["adb_path"] = self.adb_path.text().strip()
         data["scrcpy_path"] = self.scrcpy_path.text().strip()
         data["aapt2_path"] = self.aapt2_path.text().strip()
+        data["emulator_path"] = self.emulator_path.text().strip()
+        data["android_avd_home"] = self.avd_home_path.text().strip()
+        data["aaos_avd_name"] = self.aaos_avd_combo.currentText().strip()
+        data["phone_avd_name"] = self.phone_avd_combo.currentText().strip()
         data["default_serial"] = self.serial()
         data["apk_path"] = self.apk_path.text().strip()
         for obsolete_key in (
@@ -309,6 +385,26 @@ class MainWindow(QMainWindow):
         )
         if file_path:
             self.aapt2_path.setText(file_path)
+
+    def browse_emulator(self) -> None:
+        file_path, _ = QFileDialog.getOpenFileName(
+            self,
+            "选择 Android Emulator",
+            self.emulator_path.text().strip(),
+            "emulator (emulator.exe);;All files (*.*)",
+        )
+        if file_path:
+            self.emulator_path.setText(file_path)
+            self.refresh_avds()
+
+    def browse_avd_home(self) -> None:
+        directory = QFileDialog.getExistingDirectory(
+            self,
+            "选择 ANDROID_AVD_HOME",
+            self.avd_home_path.text().strip() or str(DEFAULT_AVD_HOME),
+        )
+        if directory:
+            self.avd_home_path.setText(directory)
 
     def command_builder(self) -> ToolCommandBuilder:
         return ToolCommandBuilder(
@@ -401,6 +497,34 @@ class MainWindow(QMainWindow):
         timeout = float(self.config.data.get("apk_analysis_timeout_seconds", 120))
         self.start_device_workflow(DeviceWorkflowWorker.ANALYZE_APK, timeout)
 
+    def analyze_local_apk(self) -> None:
+        local_apk = Path(self.apk_path.text().strip())
+        if not local_apk.is_file():
+            QMessageBox.warning(self, "APK 不存在", f"找不到本地 APK：\n{local_apk}")
+            return
+        if local_apk.suffix.lower() != ".apk":
+            QMessageBox.warning(self, "文件类型错误", "请选择有效的 APK 文件")
+            return
+        aapt2_path = discover_aapt2(self.aapt2_path.text().strip(), (self.root,))
+        if aapt2_path is None:
+            QMessageBox.critical(
+                self,
+                "缺少 aapt2",
+                "未找到 aapt2.exe。请先在“设备与工具路径”中配置 Android SDK build-tools 下的 aapt2.exe。",
+            )
+            return
+        self.aapt2_path.setText(str(aapt2_path))
+        dialog = LocalApkAnalysisDialog(self)
+        if dialog.exec() != dialog.DialogCode.Accepted:
+            return
+        try:
+            result = analyze_local_apk_file(aapt2_path, local_apk, dialog.query())
+        except Exception as exc:
+            QMessageBox.critical(self, "本地 APK 分析失败", str(exc))
+            self.append_output("本地 APK 分析失败", str(exc))
+            return
+        self.append_output("本地 APK 分析结果", result)
+
     def show_adb_commands(self) -> None:
         self.append_output(
             "ADB 指令",
@@ -409,6 +533,121 @@ class MainWindow(QMainWindow):
                 self.apk_path.text().strip(),
             ),
         )
+
+    def refresh_avds(self) -> None:
+        emulator_path = Path(self.emulator_path.text().strip())
+        avd_home = Path(self.avd_home_path.text().strip() or str(DEFAULT_AVD_HOME))
+        avd_names = list_avds(emulator_path, avd_home)
+        self.populate_avd_combo(self.aaos_avd_combo, avd_names)
+        self.populate_avd_combo(self.phone_avd_combo, avd_names)
+        default_aaos, default_phone = guess_avd_names(avd_names)
+        saved_aaos = self.resolve_saved_aaos_name(avd_names, default_aaos)
+        saved_phone = self.config.data.get("phone_avd_name", "") or default_phone
+        if saved_phone and saved_phone not in avd_names:
+            saved_phone = default_phone
+        self.aaos_avd_combo.setCurrentText(saved_aaos)
+        self.phone_avd_combo.setCurrentText(saved_phone)
+        self.append_output("emulator avds", ", ".join(avd_names) or "<none>")
+
+    def populate_avd_combo(self, combo: QComboBox, avd_names: list[str]) -> None:
+        current = combo.currentText().strip()
+        combo.blockSignals(True)
+        combo.clear()
+        for avd_name in avd_names:
+            combo.addItem(avd_name)
+        if current:
+            combo.setCurrentText(current)
+        combo.blockSignals(False)
+
+    def resolve_saved_aaos_name(
+        self,
+        avd_names: list[str],
+        default_aaos: str,
+    ) -> str:
+        saved_aaos = self.config.data.get("aaos_avd_name", "").strip()
+        if default_aaos == "automotive_API_33":
+            if saved_aaos in ("", "Automotive_Ultrawide") or saved_aaos not in avd_names:
+                return default_aaos
+        if saved_aaos and saved_aaos in avd_names:
+            return saved_aaos
+        return default_aaos
+
+    def apply_avd_environment_setting(self) -> None:
+        target_home = Path(self.avd_home_path.text().strip() or str(DEFAULT_AVD_HOME))
+        current_env_home = os.environ.get("ANDROID_AVD_HOME", "").strip()
+        source_value = Path(current_env_home) if current_env_home else Path.home() / ".android" / "avd"
+        try:
+            result = apply_avd_environment(target_home, source_value)
+        except Exception as exc:
+            QMessageBox.critical(self, "AVD 环境应用失败", str(exc))
+            return
+        self.avd_home_path.setText(str(result.target_home))
+        self.save_config()
+        self.append_output(
+            "avd environment",
+            f"ANDROID_AVD_HOME={result.target_home}\n"
+            f"source={result.source_home}\n"
+            f"migrated_items={result.migrated_items}\n"
+            "如 Android Studio 已打开，请重启后再创建或启动模拟器。",
+        )
+        QMessageBox.information(
+            self,
+            "AVD 环境已应用",
+            f"ANDROID_AVD_HOME 已设置为：\n{result.target_home}\n\n"
+            "如 Android Studio 已打开，请重启后再创建或启动模拟器。",
+        )
+        self.refresh_avds()
+
+    def launch_aaos_emulator(self) -> None:
+        self.launch_emulator_by_name(self.aaos_avd_combo.currentText().strip(), "AAOS")
+
+    def launch_phone_emulator(self) -> None:
+        self.launch_emulator_by_name(self.phone_avd_combo.currentText().strip(), "手机")
+
+    def launch_emulator_by_name(self, avd_name: str, label: str) -> None:
+        emulator_path = Path(self.emulator_path.text().strip())
+        avd_home = Path(self.avd_home_path.text().strip() or str(DEFAULT_AVD_HOME))
+        if not avd_name:
+            QMessageBox.warning(self, "缺少 AVD", f"请先配置{label}模拟器名称")
+            return
+        try:
+            launch_emulator(emulator_path, avd_name, avd_home)
+        except Exception as exc:
+            QMessageBox.critical(self, f"启动{label}模拟器失败", str(exc))
+            return
+        self.append_output(
+            f"launch {label} emulator",
+            f"emulator={emulator_path}\nANDROID_AVD_HOME={avd_home}\navd={avd_name}",
+        )
+
+    def open_wifi_transfer(self) -> None:
+        self.open_file_transfer("wifi")
+
+    def open_bluetooth_transfer(self) -> None:
+        self.open_file_transfer("bluetooth")
+
+    def open_file_transfer(self, transport: str) -> None:
+        dialog = FileTransferDialog(
+            self,
+            transport,
+            self.config.data,
+            self.save_file_transfer_config,
+        )
+        dialog.finished.connect(
+            lambda _result, transfer_dialog=dialog: self.remove_transfer_dialog(
+                transfer_dialog
+            )
+        )
+        self.transfer_dialogs.append(dialog)
+        dialog.show()
+
+    def remove_transfer_dialog(self, dialog: FileTransferDialog) -> None:
+        if dialog in self.transfer_dialogs:
+            self.transfer_dialogs.remove(dialog)
+
+    def save_file_transfer_config(self, data: dict[str, object]) -> None:
+        self.config.save(data)
+        self.append_output("file transfer config", f"saved: {self.config.path}")
 
     def debug_dump(self) -> None:
         self.run_debug_command("dump")

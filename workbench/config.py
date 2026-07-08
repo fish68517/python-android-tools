@@ -14,9 +14,23 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "device_reboot_timeout_seconds": 300,
     "app_start_timeout_seconds": 60,
     "device_poll_interval_seconds": 2,
+    "emulator_path": r"E:\AndroidCache\AVD\emulator\emulator.exe",
+    "android_avd_home": r"E:\AndroidCache\AVD",
+    "aaos_avd_name": "automotive_API_33",
+    "phone_avd_name": "",
     "apk_path": r"E:\SGMDisplayMirror\presentation\build\outputs\apk\buick\debug\SGMDisplayMirror.apk",
     "apk_push_timeout_seconds": 180,
     "apk_analysis_timeout_seconds": 120,
+    "file_transfer_wifi_port": 47831,
+    "file_transfer_wifi_peers": [
+        {"name": "OA本", "address": "192.168.67.201", "port": 47831},
+        {"name": "开发本", "address": "192.168.67.145", "port": 47831},
+    ],
+    "file_transfer_bluetooth_channel": 8,
+    "file_transfer_bluetooth_peers": [
+        {"name": "OA本", "address": "C4:75:AB:F6:D8:1B"},
+        {"name": "开发本", "address": "18:1D:EA:4B:76:B5"},
+    ],
     "display_presets": [
         {"name": "中控屏", "display_id": 0},
         {"name": "副驾娱乐屏", "display_id": 4},

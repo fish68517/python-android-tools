@@ -5,7 +5,13 @@ from datetime import datetime
 from tempfile import TemporaryDirectory
 from pathlib import Path
 
-from workbench.apk_analysis import discover_aapt2, parse_string_resource
+from workbench.apk_analysis import (
+    discover_aapt2,
+    extract_resource_name,
+    parse_badging_info,
+    parse_string_resources,
+    parse_string_resource,
+)
 from workbench.commands import ToolCommandBuilder
 from workbench.constants import (
     APP_PACKAGE,
@@ -121,6 +127,23 @@ class ApkResourceAnalysisTest(unittest.TestCase):
     def test_returns_none_when_resource_is_missing(self) -> None:
         self.assertIsNone(parse_string_resource("resource 0x1 string/other", "target"))
 
+    def test_parses_multiple_string_resources(self) -> None:
+        output = """
+      resource 0x7f0f0081 string/three_fingers_drag
+        () "Drag with three fingers to share the screen"
+        (zh-rCN) "可以三指拖动页面进行投屏"
+      resource 0x7f0f007e string/share_play_title
+        () "Share Play"
+        (zh-rCN) "一起看"
+"""
+
+        resources = parse_string_resources(output)
+
+        self.assertEqual(2, len(resources))
+        self.assertEqual("three_fingers_drag", resources[0].name)
+        self.assertEqual("share_play_title", resources[1].name)
+        self.assertEqual("一起看", resources[1].value_for("zh-rCN"))
+
     def test_uses_configured_aapt2_path(self) -> None:
         with TemporaryDirectory() as directory:
             executable = Path(directory) / "aapt2.exe"
@@ -129,6 +152,38 @@ class ApkResourceAnalysisTest(unittest.TestCase):
             discovered = discover_aapt2(str(executable))
 
         self.assertEqual(executable.resolve(), discovered)
+
+    def test_parses_badging_info(self) -> None:
+        output = """
+package: name='com.patac.hmi.display.mirror' versionCode='1' versionName='1.0_202607061312'
+minSdkVersion:'32'
+targetSdkVersion:'34'
+application-label:'SGMDisplayMirror'
+"""
+
+        info = parse_badging_info(output)
+
+        self.assertEqual("com.patac.hmi.display.mirror", info.package_name)
+        self.assertEqual("1", info.version_code)
+        self.assertEqual("1.0_202607061312", info.version_name)
+        self.assertEqual("32", info.min_sdk_version)
+        self.assertEqual("34", info.target_sdk_version)
+        self.assertEqual("SGMDisplayMirror", info.application_label)
+
+    def test_extracts_resource_name_from_user_query(self) -> None:
+        self.assertEqual(
+            "three_fingers_drag",
+            extract_resource_name('apk字符串id <string name = "three_fingers_drag">'),
+        )
+        self.assertEqual(
+            "three_fingers_drag",
+            extract_resource_name("string/three_fingers_drag"),
+        )
+        self.assertEqual(
+            "three_fingers_drag",
+            extract_resource_name("three_fingers_drag"),
+        )
+        self.assertEqual("", extract_resource_name("versionName"))
 
 
 class AdbCommandTemplateTest(unittest.TestCase):

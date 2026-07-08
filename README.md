@@ -41,6 +41,19 @@ ADB、设备包名和广播协议交互。
 - 主界面采用左右结构，左侧为操作区，右侧为输出区，初始宽度比例为 1:3。
 - 输出框右侧提供“清除输出”和“查看 ADB 指令”快捷按钮。ADB 指令来自 exe 同目录的
   `adb_commands.txt`，每次点击都会重新读取；可直接编辑该文件增删指令，无需重新打包。
+- 快捷操作栏提供 `WiFi 传输` 和 `蓝牙传输`。两台 Windows 都运行同一个 EXE，接收端先
+  选择保存目录并开始接收，发送端选择任意文件或文件夹，可多选，也可先打包为 ZIP 压缩包，
+  再按接收端显示的 IP/端口或蓝牙地址/通道发送。传输过程按 1 MB 分块流式读写，适合
+  500 MB 或更大的单文件。
+- 工作台支持配置 `emulator.exe`、`ANDROID_AVD_HOME`、AAOS AVD 和手机 AVD。
+  快捷操作栏可直接启动 AAOS 模拟器和手机模拟器，并可把 `ANDROID_AVD_HOME`
+  应用到 `E:\AndroidCache\AVD`。
+- 蓝牙传输支持保存带助记名的对端地址到 `config.json`，发送时可直接从下拉框选择；
+  界面内也提供“检测连接”按钮，用于检查对端是否已在当前通道开始接收。
+- WiFi 传输提供“检测局域网/端口”按钮，会检查对端 IP 是否与本机 IPv4 在同一网段，
+  并尝试连接接收端端口。对端需要先点击“开始接收”，否则端口检测会失败。
+- WiFi 传输也支持保存带助记名的对端地址和端口到 `config.json`，默认包含
+  `OA本 (192.168.67.201:47831)` 和 `开发本 (192.168.67.145:47831)`。
 - EXE 无外部配置时使用内置默认值；保存配置时在 EXE 同目录生成 `config.json`。
 
 ## 代码结构
@@ -53,8 +66,10 @@ workbench/
   constants.py             Android debug 常量
   diagnostics.py           dumpsys 输出解析
   device_control.py        设备重启、应用重启与进程验证
+  emulator_tools.py        Android Emulator 发现、AVD 列表、环境变量与启动
   main_window.py           主窗口和交互编排
   log_capture.py           logcat 临时会话与导出
+  file_transfer.py         WiFi/蓝牙文件传输对话框和流式传输协议
   widgets.py               可复用 GUI 组件
   workers.py               后台命令和 logcat 线程
 tests/
@@ -145,4 +160,11 @@ cd E:\tools\sgm_display_mirror_workbench
 - `分析 APK` 依赖 Android SDK `build-tools` 中的 `aapt2`。工作台会从配置、
   `ANDROID_SDK_ROOT`、`ANDROID_HOME`、项目 `local.properties` 和默认 SDK 目录
   自动查找，也可以在界面中手动选择 `aapt2.exe`。
+- `WiFi 传输` 要求两台 Windows 位于同一 WiFi/局域网，接收端显示的 IP 需要能被发送端访问。
+  如果同一手机热点下仍然超时，通常是接收端未开始监听、Windows 防火墙阻止入站端口，
+  或手机热点启用了客户端隔离。
+- `蓝牙传输` 使用 Windows/Python 的 Bluetooth RFCOMM socket；两台 Windows 需要先在系统
+  蓝牙设置中完成配对，接收端启动后把显示的蓝牙地址和通道填到发送端。
+- 蓝牙 RFCOMM 带宽明显低于 WiFi。500 MB 以上文件建议优先走 WiFi；ZIP 压缩主要适合
+  文本、日志、源码等可压缩内容，APK、视频、图片和已有压缩包通常不建议再压缩。
 - 如果设备提示 remount 失败，需要先确认测试车机允许 `adb root`，必要时人工执行 `adb disable-verity` 并重启后再使用部署功能。
