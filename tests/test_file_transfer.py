@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from workbench.file_transfer import (
+    _manifest_from_plan,
     build_transfer_plan,
     bluetooth_peer_display,
     bluetooth_peers_from_config,
@@ -89,6 +90,13 @@ class FileTransferHelpersTest(unittest.TestCase):
 
         self.assertFalse(same_lan)
         self.assertIn("不是有效 IPv4", message)
+
+    def test_manifest_can_carry_text_without_files(self) -> None:
+        manifest = _manifest_from_plan([], "wifi", False, "hello\nworld")
+
+        self.assertEqual(manifest["file_count"], 0)
+        self.assertEqual(manifest["text_message"], "hello\nworld")
+        self.assertEqual(manifest["text_length"], 11)
 
 
 if __name__ == "__main__":

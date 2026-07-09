@@ -73,6 +73,32 @@ class PlannedEntry:
     is_dir: bool = False
 
 
+class ReceivedTextDialog(QDialog):
+    def __init__(self, parent: QWidget | None, transport: Transport, text: str):
+        super().__init__(parent)
+        self.setWindowTitle(f"{'WiFi' if transport == 'wifi' else '蓝牙'}收到的内容")
+        self.resize(560, 360)
+        layout = QVBoxLayout(self)
+        hint = QLabel("收到的内容如下，可全选复制。")
+        layout.addWidget(hint)
+        self.text_edit = QPlainTextEdit()
+        self.text_edit.setReadOnly(True)
+        self.text_edit.setPlainText(text)
+        layout.addWidget(self.text_edit, 1)
+        buttons = QHBoxLayout()
+        select_all = QPushButton("全选")
+        select_all.clicked.connect(self.text_edit.selectAll)
+        copy_button = QPushButton("复制")
+        copy_button.clicked.connect(self.text_edit.copy)
+        close_button = QPushButton("关闭")
+        close_button.clicked.connect(self.accept)
+        buttons.addWidget(select_all)
+        buttons.addWidget(copy_button)
+        buttons.addStretch(1)
+        buttons.addWidget(close_button)
+        layout.addLayout(buttons)
+
+
 def normalize_wifi_address(address: str) -> str:
     value = str(address).strip()
     ip_address = ipaddress.ip_address(value)
@@ -548,6 +574,7 @@ def _manifest_from_plan(
     plan: list[PlannedEntry],
     transport: Transport,
     compressed: bool,
+    text_message: str,
 ) -> dict[str, object]:
     entries = [
         {
@@ -561,6 +588,8 @@ def _manifest_from_plan(
         "protocol": "SGMFT1",
         "transport": transport,
         "compressed": compressed,
+        "text_message": text_message,
+        "text_length": len(text_message),
         "created_at": datetime.now().isoformat(timespec="seconds"),
         "entry_count": len(entries),
         "file_count": sum(1 for entry in plan if not entry.is_dir),
@@ -694,6 +723,7 @@ class TransferSendWorker(QThread):
         peer_address: str,
         port_or_channel: int,
         source_paths: list[Path],
+        text_message: str,
         compress_to_zip: bool,
         chunk_size: int = DEFAULT_CHUNK_SIZE,
     ):
@@ -702,6 +732,7 @@ class TransferSendWorker(QThread):
         self.peer_address = peer_address
         self.port_or_channel = port_or_channel
         self.source_paths = source_paths
+        self.text_message = text_message
         self.compress_to_zip = compress_to_zip
         self.chunk_size = chunk_size
         self.stop_event = threading.Event()
@@ -710,7 +741,8 @@ class TransferSendWorker(QThread):
     def run(self) -> None:
         temp_dir: Path | None = None
         try:
-            if self.compress_to_zip:
+            plan: list[PlannedEntry] = []
+            if self.source_paths and self.compress_to_zip:
                 self.message.emit("正在生成 ZIP 压缩包")
                 archive, temp_dir = _make_zip_archive(
                     self.source_paths,
@@ -724,22 +756,29 @@ class TransferSendWorker(QThread):
                         archive.stat().st_size,
                     )
                 ]
-            else:
+            elif self.source_paths:
                 plan = build_transfer_plan(self.source_paths)
 
             manifest = _manifest_from_plan(
                 plan,
                 self.transport,
                 self.compress_to_zip,
+                self.text_message,
             )
-            self.message.emit(
-                f"准备发送 {manifest['file_count']} 个文件，"
-                f"总大小 {_format_size(int(manifest['total_bytes']))}"
-            )
+            summary_parts: list[str] = []
+            if int(manifest["file_count"]) > 0:
+                summary_parts.append(
+                    f"{manifest['file_count']} 个文件，总大小 {_format_size(int(manifest['total_bytes']))}"
+                )
+            if self.text_message:
+                summary_parts.append(f"{len(self.text_message)} 个字符的文本内容")
+            self.message.emit("准备发送 " + "，".join(summary_parts))
 
             with self._connect() as sock:
                 self.sock = sock
                 _send_manifest(sock, manifest, self.stop_event)
+                if self.text_message:
+                    self.message.emit("正在发送文本内容")
                 _send_plan(
                     sock,
                     plan,
@@ -818,6 +857,7 @@ class TransferReceiveWorker(QThread):
     listening = pyqtSignal(str)
     message = pyqtSignal(str)
     progress = pyqtSignal(int)
+    text_received = pyqtSignal(str)
     completed = pyqtSignal(bool, str)
 
     def __init__(
@@ -851,6 +891,12 @@ class TransferReceiveWorker(QThread):
                             self.message.emit(f"收到连接检测：{address}")
                             self.client_sock = None
                             continue
+                        text_message = str(manifest.get("text_message", ""))
+                        if text_message:
+                            self.message.emit(
+                                f"收到文本内容：{len(text_message)} 个字符"
+                            )
+                            self.text_received.emit(text_message)
                         file_count, received_bytes = _receive_payload(
                             self.client_sock,
                             manifest,
@@ -865,8 +911,11 @@ class TransferReceiveWorker(QThread):
                     raise TransferCancelled()
             self.completed.emit(
                 True,
-                f"接收完成：{file_count} 个文件，"
-                f"{_format_size(received_bytes)}，保存到 {self.destination_dir}",
+                self._completion_message(
+                    file_count,
+                    received_bytes,
+                    str(manifest.get("text_message", "")),
+                ),
             )
         except TransferCancelled:
             self.completed.emit(False, "已停止接收")
@@ -875,6 +924,21 @@ class TransferReceiveWorker(QThread):
         finally:
             self.server_sock = None
             self.client_sock = None
+
+    def _completion_message(
+        self,
+        file_count: int,
+        received_bytes: int,
+        text_message: str,
+    ) -> str:
+        summary_parts: list[str] = []
+        if file_count > 0:
+            summary_parts.append(
+                f"{file_count} 个文件，{_format_size(received_bytes)}，保存到 {self.destination_dir}"
+            )
+        if text_message:
+            summary_parts.append(f"{len(text_message)} 个字符的文本内容")
+        return "接收完成：" + "；".join(summary_parts)
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -1174,6 +1238,20 @@ class FileTransferDialog(QDialog):
         source_layout.addWidget(self.compress_checkbox)
         layout.addWidget(source_group, 1)
 
+        text_group = QGroupBox("发送文本内容")
+        text_layout = QVBoxLayout(text_group)
+        self.send_text_input = QPlainTextEdit()
+        self.send_text_input.setPlaceholderText("可直接输入或粘贴要发送的文本内容")
+        self.send_text_input.setMaximumHeight(120)
+        text_layout.addWidget(self.send_text_input)
+        text_buttons = QHBoxLayout()
+        self.clear_send_text_button = QPushButton("清空文本")
+        self.clear_send_text_button.clicked.connect(self.send_text_input.clear)
+        text_buttons.addStretch(1)
+        text_buttons.addWidget(self.clear_send_text_button)
+        text_layout.addLayout(text_buttons)
+        layout.addWidget(text_group)
+
         send_controls = QGridLayout()
         self.send_progress = QProgressBar()
         self.send_progress.setRange(0, 100)
@@ -1234,6 +1312,15 @@ class FileTransferDialog(QDialog):
         receive_controls.addWidget(self.start_receive_button, 1, 0)
         receive_controls.addWidget(self.stop_receive_button, 1, 1)
         layout.addLayout(receive_controls)
+
+        text_group = QGroupBox("收到的文本内容")
+        text_layout = QVBoxLayout(text_group)
+        self.last_received_text = QPlainTextEdit()
+        self.last_received_text.setReadOnly(True)
+        self.last_received_text.setPlaceholderText("收到文本后会显示在这里，并弹出可复制窗口")
+        self.last_received_text.setMaximumHeight(120)
+        text_layout.addWidget(self.last_received_text)
+        layout.addWidget(text_group)
 
         self.receive_log = QPlainTextEdit()
         self.receive_log.setReadOnly(True)
@@ -1421,8 +1508,9 @@ class FileTransferDialog(QDialog):
             if self.transport == "bluetooth":
                 peer_address = normalize_bluetooth_address(peer_address)
             source_paths = self._source_paths()
-            if not source_paths:
-                raise ValueError("请先添加要发送的文件或文件夹")
+            text_message = self.send_text_input.toPlainText()
+            if not source_paths and not text_message.strip():
+                raise ValueError("请先添加文件/文件夹，或输入要发送的文本内容")
         except Exception as exc:
             QMessageBox.warning(self, "无法发送", str(exc))
             return
@@ -1435,6 +1523,7 @@ class FileTransferDialog(QDialog):
             peer_address,
             peer_port,
             source_paths,
+            text_message,
             self.compress_checkbox.isChecked(),
         )
         self.send_worker.message.connect(self._append_send_log)
@@ -1459,6 +1548,7 @@ class FileTransferDialog(QDialog):
 
         self.receive_progress.setValue(0)
         self.receive_log.clear()
+        self.last_received_text.clear()
         self.listen_info.setText("正在启动接收")
         self._set_receive_enabled(False)
         self.receive_worker = TransferReceiveWorker(
@@ -1468,6 +1558,7 @@ class FileTransferDialog(QDialog):
         )
         self.receive_worker.listening.connect(self.listen_info.setText)
         self.receive_worker.message.connect(self._append_receive_log)
+        self.receive_worker.text_received.connect(self.on_text_received)
         self.receive_worker.progress.connect(self.receive_progress.setValue)
         self.receive_worker.completed.connect(self.on_receive_completed)
         self.receive_worker.finished.connect(self.on_receive_finished)
@@ -1502,6 +1593,11 @@ class FileTransferDialog(QDialog):
     def on_receive_finished(self) -> None:
         self.receive_worker = None
         self._set_receive_enabled(True)
+
+    def on_text_received(self, text: str) -> None:
+        self.last_received_text.setPlainText(text)
+        dialog = ReceivedTextDialog(self, self.transport, text)
+        dialog.exec()
 
     def closeEvent(self, event) -> None:
         if self.send_worker is not None:
@@ -1626,6 +1722,8 @@ class FileTransferDialog(QDialog):
             self.remove_source_button,
             self.clear_sources_button,
             self.compress_checkbox,
+            self.send_text_input,
+            self.clear_send_text_button,
             self.start_send_button,
         ):
             widget.setEnabled(enabled)
