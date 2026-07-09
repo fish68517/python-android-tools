@@ -1,0 +1,63 @@
+{
+  "adb_path": "adb",
+  "scrcpy_path": "scrcpy",
+  "aapt2_path": "D:\\Android\\sdk\\build-tools\\36.1.0\\aapt2.exe",
+  "default_serial": "363aa7aa",
+  "device_reboot_timeout_seconds": 300,
+  "app_start_timeout_seconds": 60,
+  "device_poll_interval_seconds": 2,
+  "emulator_path": "E:\\AndroidCache\\AVD\\emulator\\emulator.exe",
+  "android_avd_home": "E:\\AndroidCache\\AVD",
+  "aaos_avd_name": "automotive_API_33",
+  "phone_avd_name": "Small_Phone",
+  "apk_path": "E:/SGMDisplayMirror/presentation/build/outputs/apk/buick/debug/SGMDisplayMirrok.apk",
+  "apk_push_timeout_seconds": 180,
+  "apk_analysis_timeout_seconds": 120,
+  "file_transfer_wifi_port": 47831,
+  "file_transfer_bluetooth_channel": 8,
+  "file_transfer_bluetooth_peers": [
+    {
+      "name": "OA本",
+      "address": "C4:75:AB:F6:D8:1B"
+    },
+    {
+      "name": "开发本",
+      "address": "18:1D:EA:4B:76:B5"
+    },
+    {
+      "name": "设备本",
+      "address": "C0:75:AB:F6:D8:2B"
+    }
+  ],
+  "display_presets": [
+    {
+      "name": "中控屏",
+      "display_id": 0
+    },
+    {
+      "name": "副驾娱乐屏",
+      "display_id": 4
+    },
+    {
+      "name": "后舱/吸顶屏",
+      "display_id": 5
+    },
+    {
+      "name": "HUD",
+      "display_id": 6
+    }
+  ],
+  "logcat_filters": [
+    "PatacMirrorViewModel",
+    "PatacActivityControl",
+    "PatacMirrorSurfaceViewModel",
+    "PatacSurfaceView",
+    "TaskUtils",
+    "WindowDisplayUtils",
+    "WindowManagerUtil",
+    "PatacBaseManager",
+    "DebugMirrorProvider",
+    "DebugMirrorBootstrap"
+  ],
+  "last_log_export_dir": "C:\\Users\\Administrator\\Downloads"
+}

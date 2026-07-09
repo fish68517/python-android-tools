@@ -5,9 +5,7 @@ __pycache__/
 gui_display_mirror/
 
 build/
-dist/
 
-config.json
 *.log
 hs_err_pid*.log
 

@@ -1,0 +1,88 @@
+ADB 替换系统应用 APK 操作指令
+================================
+
+当前设备目录：
+{SYSTEM_APK_DIR}/
+当前 APK 路径：
+{SYSTEM_APK_PATH}
+
+零、抓取日志
+--------------------------------
+
+抓取完整日志：
+
+adb logcat -v threadtime > "C:\Users\Administrator\Downloads\log\log111.txt"
+
+抓取过滤日志（Windows CMD/PowerShell）：
+
+adb logcat -v threadtime | findstr /I /C:"PatacMirrorViewModel" /C:"PatacActivityControl" /C:"PatacMirrorSurfaceViewModel" /C:"PatacSurfaceView" /C:"TaskUtils" /C:"WindowDisplayUtils" /C:"WindowManagerUtil" /C:"PatacBaseManager" > "C:\Users\Administrator\Downloads\log\log111.txt"
+
+说明：请先确保 `C:\Users\Administrator\Downloads\log` 目录存在。按 Ctrl+C 停止抓取。
+
+一、让 system 分区可写
+--------------------------------
+
+adb root
+adb remount
+
+如果 adb remount 失败并提示 verity/read-only，可以执行：
+
+adb disable-verity
+adb reboot
+
+设备重启并重新连接后再次执行：
+
+adb root
+adb remount
+
+二、先备份原 APK
+--------------------------------
+
+1. 备份到设备本地：
+
+adb shell "cp {SYSTEM_APK_PATH} {SYSTEM_APK_PATH}.bak"
+
+2. 同时建议拉一份到电脑：
+
+adb pull {SYSTEM_APK_PATH} "C:\Users\Administrator\Downloads\SGMDisplayMirror.apk"
+
+三、push 新 APK 覆盖进去
+--------------------------------
+
+adb push "{LOCAL_APK}" {SYSTEM_APK_PATH}
+
+四、修正权限和 SELinux 上下文
+--------------------------------
+
+adb shell "chmod 0644 {SYSTEM_APK_PATH}"
+adb shell "chown root:root {SYSTEM_APK_PATH}"
+adb shell "restorecon {SYSTEM_APK_PATH}"
+adb shell sync
+
+五、重启设备
+--------------------------------
+
+adb reboot
+
+六、重启后检查是否替换成功
+--------------------------------
+
+adb shell "ls -l {SYSTEM_APK_DIR}/"
+adb shell "pm path com.patac.hmi.display.mirror"
+
+七、如果替换后应用不生效，可清理 oat 编译缓存
+--------------------------------
+
+adb root
+adb remount
+adb shell "rm -rf {SYSTEM_APK_DIR}/oat"
+adb reboot
+
+注意事项
+--------------------------------
+
+1. 替换 /system/app 下的 APK 需要设备已 root，并且 system 分区允许 remount 为可写。
+2. push 后必须保证 APK 权限为 0644，属主属组为 root:root，并恢复 SELinux 上下文。
+3. 如果 APK 包名、签名、sharedUserId 或系统权限发生变化，可能导致系统应用无法正常启动。
+4. 如果目标设备是 Android 15+ 且采用 16 KB page size，需要确认 APK 内 native so 已适配 16 KB 对齐。
+5. 以上内容仅输出供复制执行，“查看 ADB 指令”按钮不会自动执行任何命令。
