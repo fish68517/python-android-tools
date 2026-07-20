@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "can-test-runner"
+version = "0.2.0"
+description = "A YAML-driven Windows scenario runner for Android and vehicle-system testing"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0,<7.0", "PySide6>=6.7,<7.0"]
+
+[project.scripts]
+scenario-runner = "scenario_runner.cli:main"
+scenario-runner-gui = "scenario_runner.gui_main:main"
+
+[tool.setuptools]
+package-dir = {"" = "code"}
+
+[tool.setuptools.packages.find]
+where = ["code"]

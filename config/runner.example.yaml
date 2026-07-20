@@ -1,0 +1,5 @@
+# Reserved for the next configuration layer. Version 0.1 reads profiles from
+# each scenario so that one YAML file remains independently executable.
+version: 1
+reports_dir: reports
+default_profile: default

@@ -1,0 +1,64 @@
+version: 1
+name: app_switch_hides_overlay
+description: Verify that switching foreground applications hides the old overlay.
+
+profiles:
+  default:
+    adb: adb
+    device: auto
+  bench_557:
+    adb: adb
+    device: auto
+    product: "557"
+
+variables:
+  source_activity: com.arcvideo.car.iqy.video/com.arcvideo.car.play.acivity.PlayerActivity
+  target_activity: com.tencent.qqlive.audiobox/com.tencent.qqliveaudiobox.videodetail.view.VideoDetailActivity
+  switch_delay_ms: 1000
+
+adapters:
+  android:
+    type: adb_shell
+    timeout_seconds: 30
+  logcat:
+    type: adb_logcat
+    clear: true
+    format: threadtime
+    filters:
+      - "PatacMirrorManager:I"
+      - "TaskUtils:D"
+      - "WindowManagerUtil:D"
+      - "*:S"
+
+steps:
+  - name: open_source_application
+    action: adb
+    adapter: android
+    command: [shell, am, start, -W, -n, "${variables.source_activity}"]
+
+  - action: wait
+    ms: ${variables.switch_delay_ms}
+
+  - name: switch_to_target_application
+    action: adb
+    adapter: android
+    command: [shell, am, start, -W, -n, "${variables.target_activity}"]
+
+assertions:
+  - name: top_activity_changed
+    action: assert_log
+    adapter: logcat
+    contains: ["topActivity"]
+    timeout_ms: 3000
+
+  - name: overlay_hide_follows_activity_change
+    action: assert_order
+    adapter: logcat
+    order:
+      - "topActivity"
+      - "hide"
+    timeout_ms: 3000
+
+teardown:
+  - action: collect_artifacts
+    adapter: android

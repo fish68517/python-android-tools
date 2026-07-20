@@ -1,0 +1,19 @@
+2026-07-18 16:31:56.206 INFO START version=0.1.1 frozen=False executable=D:\soft\python\python.exe cwd=E:\tools\CanTestRunner argv=[]
+2026-07-18 16:31:56.213 INFO END command=double_click_help exit_code=0
+2026-07-18 16:32:47.866 INFO START version=0.1.1 frozen=False executable=D:\soft\python\python.exe cwd=E:\tools\CanTestRunner argv=['validate', '--scenario', 'scenarios\\examples\\dry_run_smoke.yaml', '--profile', 'default']
+2026-07-18 16:32:47.877 INFO END command=validate exit_code=0
+2026-07-18 16:33:15.085 INFO START version=0.1.1 frozen=False executable=D:\soft\python\python.exe cwd=E:\tools\CanTestRunner argv=['validate', '--scenario', 'missing.yaml']
+2026-07-18 16:33:15.100 ERROR RUNNER_ERROR command=validate error=Scenario file does not exist: E:\tools\CanTestRunner\missing.yaml
+2026-07-18 16:33:15.101 INFO END command=validate exit_code=2
+2026-07-18 16:55:15.386 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpvwu_d5oy argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpvwu_d5oy\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-18 16:55:15.396 INFO END command=validate exit_code=0
+2026-07-18 16:55:31.145 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpr39jkkt0 argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpr39jkkt0\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-18 16:55:31.154 INFO END command=validate exit_code=0
+2026-07-18 16:58:44.627 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpqsmvoyno argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpqsmvoyno\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-18 16:58:44.635 INFO END command=validate exit_code=0
+2026-07-18 16:58:44.942 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=E:\tools\CanTestRunner argv=['list', '--scenarios', 'scenarios']
+2026-07-18 16:58:44.968 INFO END command=list exit_code=0
+2026-07-18 17:02:17.710 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpdqardsmd argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpdqardsmd\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-18 17:02:17.715 INFO END command=validate exit_code=0
+2026-07-20 13:57:05.453 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpzj67_dr0 argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpzj67_dr0\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-20 13:57:05.459 INFO END command=validate exit_code=0

@@ -1,0 +1,109 @@
+version: 1
+name: immersive_restmode_arbitration
+description: Exercise the timing between immersive viewing and rest mode through a test bridge.
+
+profiles:
+  default:
+    adb: adb
+    device: auto
+  bench_557:
+    adb: adb
+    device: auto
+    product: "557"
+
+variables:
+  display_id: 0
+  repeat_count: 10
+  restmode_on_delay_ms: 100
+  mirror_exit_delay_ms: 50
+  bridge_action: com.patac.testbridge.ACTION
+
+adapters:
+  fsa:
+    type: android_broadcast
+    timeout_seconds: 10
+  logcat:
+    type: adb_logcat
+    clear: true
+    format: threadtime
+    filters:
+      - "TestBridge:I"
+      - "FsaArbiter:I"
+      - "*:S"
+  android:
+    type: adb_shell
+
+steps:
+  - name: race_scan
+    action: repeat
+    count: ${variables.repeat_count}
+    steps:
+      - name: immersive_screen_off_on
+        action: send
+        adapter: fsa
+        params:
+          action: ${variables.bridge_action}
+          payload:
+            domain: fsa
+            action: set_screen_off
+            owner: Mirror
+            displayId: ${variables.display_id}
+            value: true
+
+      - action: wait
+        ms: ${variables.restmode_on_delay_ms}
+
+      - name: rest_mode_on
+        action: send
+        adapter: fsa
+        params:
+          action: ${variables.bridge_action}
+          payload:
+            domain: fsa
+            action: set_rest_mode
+            owner: RestMode
+            displayId: ${variables.display_id}
+            value: true
+
+      - action: wait
+        ms: ${variables.mirror_exit_delay_ms}
+
+      - name: mirror_exit_requests_screen_off_false
+        action: send
+        adapter: fsa
+        params:
+          action: ${variables.bridge_action}
+          payload:
+            domain: fsa
+            action: set_screen_off
+            owner: Mirror
+            displayId: ${variables.display_id}
+            value: false
+
+assertions:
+  - name: rest_mode_keeps_priority
+    action: assert_log
+    adapter: logcat
+    contains:
+      - "owner=RestMode"
+      - "result=APPLIED"
+    not_contains:
+      - "owner=Mirror result=APPLIED value=false afterRestMode=true"
+    timeout_ms: 3000
+
+  - name: arbitration_order
+    action: assert_order
+    adapter: logcat
+    order:
+      - "owner=RestMode"
+      - "result=APPLIED"
+    timeout_ms: 3000
+
+teardown:
+  - action: collect_artifacts
+    adapter: android
+    artifacts:
+      - name: activity_state.txt
+        command: [shell, dumpsys, activity, activities]
+      - name: display_state.txt
+        command: [shell, dumpsys, display]

@@ -1,0 +1,66 @@
+version: 1
+name: dry_run_smoke
+description: Offline smoke scenario used to verify the runner without a device.
+
+profiles:
+  default:
+    adb: adb
+    device: auto
+
+variables:
+  display_id: 0
+  repeat_count: 2
+  wait_ms: 10
+  random_seed: 20260718
+  jitter_ms:
+    random:
+      min: 0
+      max: 5
+
+adapters:
+  android:
+    type: adb_shell
+  logcat:
+    type: adb_logcat
+    output: device.logcat
+
+setup:
+  - name: clear_logcat
+    action: adb
+    adapter: android
+    command: [logcat, -c]
+
+steps:
+  - name: print_target_display
+    action: adb
+    adapter: android
+    command:
+      - shell
+      - echo
+      - display=${variables.display_id}
+
+  - name: timing_loop
+    action: repeat
+    count: ${variables.repeat_count}
+    steps:
+      - name: configured_wait
+        action: wait
+        ms: ${variables.wait_ms}
+      - name: randomized_wait
+        action: wait
+        ms: ${variables.jitter_ms}
+
+assertions:
+  - name: example_log_assertion
+    action: assert_log
+    adapter: logcat
+    contains: ["ScenarioRunnerSmoke"]
+    timeout_ms: 100
+
+teardown:
+  - name: collect_device_state
+    action: collect_artifacts
+    adapter: android
+    artifacts:
+      - name: dry_run_state.txt
+        command: [shell, dumpsys, activity, activities]
