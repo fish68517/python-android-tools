@@ -8,3 +8,4 @@ reports/
 reports_test/
 *.spec
 /gui_test.ini
+/TestBridge/.gradle-user-home

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QLayout,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -26,6 +27,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QSplitter,
     QStatusBar,
@@ -36,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 
 from scenario_runner import __version__
+from scenario_runner.gui.scenario_analysis import build_scenario_analysis
 from scenario_runner.gui.scenario_view import (
     ScenarioSummary,
     flatten_variables,
@@ -43,6 +46,7 @@ from scenario_runner.gui.scenario_view import (
     scan_scenarios,
 )
 from scenario_runner.gui.styles import APP_STYLE
+from scenario_runner.variables import VariableResolver
 
 
 class MainWindow(QMainWindow):
@@ -68,6 +72,7 @@ class MainWindow(QMainWindow):
         self.current_scenario: ScenarioSummary | None = None
         self._scenario_summaries: list[ScenarioSummary] = []
         self._original_variable_values: dict[str, str] = {}
+        self._active_command: str | None = None
         self.latest_report_dir: Path | None = self._find_latest_report()
 
         self.setWindowTitle(f"CanTestRunner - YAML 场景测试工作台 {__version__}")
@@ -127,11 +132,19 @@ class MainWindow(QMainWindow):
         return frame
 
     def _build_control_panel(self) -> QWidget:
+        scroll_area = QScrollArea()
+        scroll_area.setObjectName("ControlScrollArea")
+        scroll_area.setFrameShape(QFrame.Shape.NoFrame)
+        scroll_area.setWidgetResizable(True)
+        scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll_area.setMinimumWidth(340)
+
         container = QWidget()
         container.setMinimumWidth(340)
         layout = QVBoxLayout(container)
         layout.setContentsMargins(14, 14, 8, 14)
         layout.setSpacing(10)
+        layout.setSizeConstraint(QLayout.SizeConstraint.SetMinAndMaxSize)
 
         scenario_card = _card()
         scenario_layout = QVBoxLayout(scenario_card)
@@ -218,8 +231,9 @@ class MainWindow(QMainWindow):
 
         self.dry_run_checkbox = QCheckBox("Dry-run：不向设备发送 ADB")
         self.dry_run_checkbox.setObjectName("DryRunCheckBox")
+        config_layout.addSpacing(8)
         config_layout.addWidget(self.dry_run_checkbox)
-        layout.addWidget(config_card, 8)
+        layout.addWidget(config_card)
 
         action_card = _card()
         action_layout = QVBoxLayout(action_card)
@@ -230,8 +244,11 @@ class MainWindow(QMainWindow):
         self.validate_button.clicked.connect(lambda: self._start_command("validate"))
         self.doctor_button = QPushButton("设备诊断")
         self.doctor_button.clicked.connect(lambda: self._start_command("doctor"))
+        self.test_bridge_button = QPushButton("检测 TestBridge")
+        self.test_bridge_button.clicked.connect(self._start_test_bridge_check)
         first_row.addWidget(self.validate_button)
         first_row.addWidget(self.doctor_button)
+        first_row.addWidget(self.test_bridge_button)
         action_layout.addLayout(first_row)
         second_row = QHBoxLayout()
         self.run_button = QPushButton("运行场景")
@@ -244,7 +261,8 @@ class MainWindow(QMainWindow):
         second_row.addWidget(self.stop_button, 1)
         action_layout.addLayout(second_row)
         layout.addWidget(action_card)
-        return container
+        scroll_area.setWidget(container)
+        return scroll_area
 
     def _build_output_panel(self) -> QWidget:
         container = QWidget()
@@ -415,6 +433,7 @@ class MainWindow(QMainWindow):
         self._append_output("")
         self._append_output(f"[GUI] 开始执行：{command}")
         self._append_output(f"[GUI] 场景：{self.current_scenario.path}")
+        self._active_command = command
         preview = subprocess.list2cmdline([program, *args])
         self.command_label.setText(preview)
         self.logger.info(
@@ -423,10 +442,28 @@ class MainWindow(QMainWindow):
             self.current_scenario.path,
             self.profile_combo.currentText(),
         )
-        environment = QProcessEnvironment.systemEnvironment()
-        environment.insert("PYTHONUTF8", "1")
-        environment.insert("PYTHONIOENCODING", "utf-8")
-        self.process.setProcessEnvironment(environment)
+        self.process.setProcessEnvironment(self._process_environment())
+        self.process.setWorkingDirectory(str(self.app_dir))
+        self.process.setProgram(program)
+        self.process.setArguments(args)
+        self.process.start()
+        self._update_action_state()
+
+    def _start_test_bridge_check(self) -> None:
+        if self.process.state() != QProcess.ProcessState.NotRunning:
+            return
+        program, prefix = self._cli_command()
+        if not program:
+            return
+        args = prefix + ["testbridge"]
+        args.extend(self._test_bridge_target_args())
+        self._append_output("")
+        self._append_output("[GUI] 开始检测：TestBridge")
+        self._active_command = "testbridge"
+        preview = subprocess.list2cmdline([program, *args])
+        self.command_label.setText(preview)
+        self.logger.info("START_PROCESS command=testbridge")
+        self.process.setProcessEnvironment(self._process_environment())
         self.process.setWorkingDirectory(str(self.app_dir))
         self.process.setProgram(program)
         self.process.setArguments(args)
@@ -444,6 +481,17 @@ class MainWindow(QMainWindow):
             return str(cli_path), []
         return sys.executable, ["-m", "scenario_runner"]
 
+    def _process_environment(self) -> QProcessEnvironment:
+        environment = QProcessEnvironment.systemEnvironment()
+        environment.insert("PYTHONUTF8", "1")
+        environment.insert("PYTHONIOENCODING", "utf-8")
+        if not getattr(sys, "frozen", False):
+            code_dir = Path(__file__).resolve().parents[2]
+            existing = environment.value("PYTHONPATH", "")
+            python_path = str(code_dir) if not existing else f"{code_dir}{os.pathsep}{existing}"
+            environment.insert("PYTHONPATH", python_path)
+        return environment
+
     def _variable_overrides(self) -> list[str]:
         overrides: list[str] = []
         for row in range(self.variables_table.rowCount()):
@@ -457,6 +505,39 @@ class MainWindow(QMainWindow):
                 overrides.append(f"{name}={value}")
         return overrides
 
+    def _test_bridge_target_args(self) -> list[str]:
+        if not self.current_scenario or not self.profile_combo.currentText():
+            return []
+        try:
+            scenario = load_profile_view(
+                self.current_scenario.path,
+                self.profile_combo.currentText(),
+            )
+            resolver = VariableResolver(
+                scenario.get("variables", {}),
+                profile=scenario.get("_profile", {}),
+                runtime={"run_id": "TESTBRIDGE", "report_dir": "reports/TESTBRIDGE"},
+                overrides=self._variable_overrides(),
+            )
+            adapters = resolver.resolve(scenario.get("adapters", {}))
+        except Exception as error:
+            self._append_output(f"[GUI][WARN] 读取当前场景 ADB 配置失败，使用默认 adb：{error}")
+            return []
+
+        for config in adapters.values():
+            if not isinstance(config, dict):
+                continue
+            if str(config.get("type", "")).startswith("android"):
+                args: list[str] = []
+                adb_path = str(config.get("adb_path", "adb"))
+                if adb_path and adb_path != "adb":
+                    args.extend(["--adb", adb_path])
+                serial = config.get("serial")
+                if serial:
+                    args.extend(["--serial", str(serial)])
+                return args
+        return []
+
     def _process_started(self) -> None:
         self.status_label.setText("正在执行")
         self.progress_bar.setRange(0, 0)
@@ -467,7 +548,7 @@ class MainWindow(QMainWindow):
         data = bytes(self.process.readAllStandardOutput())
         if not data:
             return
-        text = data.decode("utf-8", errors="replace")
+        text = _decode_process_bytes(data)
         for line in text.splitlines():
             self._append_output(line)
             if line.startswith("Report:"):
@@ -483,6 +564,9 @@ class MainWindow(QMainWindow):
         self.progress_bar.setRange(0, 1)
         self.progress_bar.setValue(1 if exit_code == 0 else 0)
         self._append_output(f"[GUI] {label}，退出码={exit_code}")
+        if self._active_command == "validate" and normal and exit_code == 0:
+            self._append_validate_analysis()
+        self._active_command = None
         self.logger.info(
             "PROCESS_FINISHED exit_code=%s exit_status=%s",
             exit_code,
@@ -491,12 +575,29 @@ class MainWindow(QMainWindow):
         self.latest_report_dir = self.latest_report_dir or self._find_latest_report()
         self._update_action_state()
 
+    def _append_validate_analysis(self) -> None:
+        if not self.current_scenario:
+            return
+        try:
+            analysis = build_scenario_analysis(
+                self.current_scenario.path,
+                self.profile_combo.currentText() or "default",
+                self._variable_overrides(),
+            )
+        except Exception as error:
+            self._append_output(f"[GUI][ERROR] 生成场景分析失败：{error}")
+            return
+        self._append_output("")
+        for line in analysis.splitlines():
+            self._append_output(line)
+
     def _process_error(self, error: QProcess.ProcessError) -> None:
         self._append_output(f"[GUI][ERROR] 子进程错误：{error.name}，{self.process.errorString()}")
         self.logger.error("PROCESS_ERROR error=%s detail=%s", error.name, self.process.errorString())
         self.status_label.setText("进程启动失败")
         self.progress_bar.setRange(0, 1)
         self.progress_bar.setValue(0)
+        self._active_command = None
         self._update_action_state()
 
     def _stop_process(self) -> None:
@@ -595,6 +696,7 @@ class MainWindow(QMainWindow):
         selected = self.current_scenario is not None
         for button in (self.validate_button, self.doctor_button, self.run_button):
             button.setEnabled(selected and not running)
+        self.test_bridge_button.setEnabled(not running)
         self.stop_button.setEnabled(running)
         self.open_report_button.setEnabled(
             bool(self.latest_report_dir and self.latest_report_dir.is_dir())
@@ -651,3 +753,12 @@ def _section_title(text: str) -> QLabel:
     label = QLabel(text)
     label.setObjectName("SectionTitle")
     return label
+
+
+def _decode_process_bytes(data: bytes) -> str:
+    for encoding in ("utf-8", "utf-8-sig", "gbk", "cp936", "mbcs"):
+        try:
+            return data.decode(encoding)
+        except (LookupError, UnicodeDecodeError):
+            continue
+    return data.decode("utf-8", errors="replace")

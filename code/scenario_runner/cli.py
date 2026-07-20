@@ -18,6 +18,7 @@ from scenario_runner.adapters import AdapterManager
 from scenario_runner.engine import ScenarioEngine
 from scenario_runner.errors import ScenarioRunnerError, ScenarioValidationError
 from scenario_runner.scenario import apply_profile, load_scenario
+from scenario_runner.test_bridge import run_test_bridge_check
 from scenario_runner.variables import VariableResolver
 
 
@@ -68,6 +69,28 @@ def build_parser() -> argparse.ArgumentParser:
     _add_scenario_arguments(doctor_parser)
     doctor_parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
 
+    testbridge_parser = subparsers.add_parser(
+        "testbridge", help="Check whether TestBridge is installed and can receive broadcasts"
+    )
+    testbridge_parser.add_argument("--adb", default="adb", help="ADB executable path")
+    testbridge_parser.add_argument("--serial", help="ADB device serial")
+    testbridge_parser.add_argument(
+        "--package",
+        default="com.patac.testbridge",
+        help="TestBridge package name",
+    )
+    testbridge_parser.add_argument(
+        "--component",
+        default="com.patac.testbridge/.receiver.TestBridgeReceiver",
+        help="Explicit broadcast receiver component",
+    )
+    testbridge_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=10,
+        help="Timeout seconds for each adb command",
+    )
+
     return parser
 
 
@@ -112,6 +135,8 @@ def main(argv: list[str] | None = None) -> int:
             exit_code = _list(args)
         elif args.command == "doctor":
             exit_code = _doctor(args)
+        elif args.command == "testbridge":
+            exit_code = _testbridge(args)
         else:
             parser.error(f"Unknown command: {args.command}")
             exit_code = 2
@@ -278,6 +303,19 @@ def _doctor(args: argparse.Namespace) -> int:
     for check in checks:
         print(f"{check['status']:<4} {check['name']}: {check['detail']}")
     return 0 if all(item["status"] == "PASS" for item in checks) else 1
+
+
+def _testbridge(args: argparse.Namespace) -> int:
+    report = run_test_bridge_check(
+        adb_path=args.adb,
+        serial=args.serial,
+        package=args.package,
+        component=args.component,
+        timeout_seconds=args.timeout,
+    )
+    for line in report.lines:
+        print(line)
+    return 0 if report.passed else 1
 
 
 def _add_scenario_arguments(parser: argparse.ArgumentParser) -> None:

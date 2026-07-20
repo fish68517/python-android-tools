@@ -49,6 +49,42 @@ function Clear-DirectoryContents {
     }
 }
 
+function Assert-NoRunningReleaseExecutables {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    if (-not (Test-Path -LiteralPath $Path)) {
+        return
+    }
+
+    $releasePath = (Resolve-Path -LiteralPath $Path).Path.TrimEnd("\") + "\"
+    $running = Get-CimInstance Win32_Process |
+        Where-Object {
+            $_.ExecutablePath -and
+            ($_.Name -in @("CanTestRunner.exe", "ScenarioRunner.exe")) -and
+            $_.ExecutablePath.StartsWith(
+                $releasePath,
+                [System.StringComparison]::OrdinalIgnoreCase
+            )
+        } |
+        Select-Object ProcessId, Name, ExecutablePath
+
+    if ($running) {
+        $processList = ($running | ForEach-Object {
+            "PID=$($_.ProcessId) $($_.Name) $($_.ExecutablePath)"
+        }) -join [Environment]::NewLine
+        $message = @(
+            "无法清理 release 目录，打包程序仍在运行。",
+            $processList,
+            "请先关闭上述 CanTestRunner.exe 或 ScenarioRunner.exe 后重试。"
+        ) -join [Environment]::NewLine
+        throw $message
+    }
+}
+
+Assert-NoRunningReleaseExecutables -Path $releaseDir
 Clear-DirectoryContents -Path $releaseDir
 Clear-DirectoryContents -Path $workDir
 New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
@@ -91,4 +127,5 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot "config") -Destination $releaseD
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot "README.md") -Destination $releaseDir
 
 Write-Host "Build completed: $releaseDir"
+
 

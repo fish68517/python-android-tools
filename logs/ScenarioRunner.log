@@ -17,3 +17,23 @@
 2026-07-18 17:02:17.715 INFO END command=validate exit_code=0
 2026-07-20 13:57:05.453 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpzj67_dr0 argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpzj67_dr0\\scenarios\\gui_validate.yaml', '--profile', 'default']
 2026-07-20 13:57:05.459 INFO END command=validate exit_code=0
+2026-07-20 14:13:05.912 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpjrvc8nvp argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpjrvc8nvp\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-20 14:13:05.922 INFO END command=validate exit_code=0
+2026-07-20 14:14:46.189 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpov09x4h2 argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpov09x4h2\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-20 14:14:46.203 INFO END command=validate exit_code=0
+2026-07-20 14:26:25.978 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpo6b_1m_n argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpo6b_1m_n\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-20 14:26:25.988 INFO END command=validate exit_code=0
+2026-07-20 17:18:47.193 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=E:\tools\CanTestRunner argv=['testbridge', '--help']
+2026-07-20 17:18:47.201 INFO PARSER_EXIT exit_code=0 argv=['testbridge', '--help']
+2026-07-20 17:19:07.564 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=E:\tools\CanTestRunner argv=['testbridge', '--help']
+2026-07-20 17:19:07.573 INFO PARSER_EXIT exit_code=0 argv=['testbridge', '--help']
+2026-07-20 17:19:08.388 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmp6wrpgk66 argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmp6wrpgk66\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-20 17:19:08.401 INFO END command=validate exit_code=0
+2026-07-20 17:19:17.715 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=E:\tools\CanTestRunner argv=['testbridge']
+2026-07-20 17:19:20.773 INFO END command=testbridge exit_code=1
+2026-07-20 17:20:00.930 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpefnllkvj argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpefnllkvj\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-20 17:20:00.941 INFO END command=validate exit_code=0
+2026-07-20 17:27:01.954 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmp45b3598d argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmp45b3598d\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-20 17:27:01.965 INFO END command=validate exit_code=0
+2026-07-20 17:27:02.069 INFO START version=0.2.0 frozen=False executable=D:\soft\python\python.exe cwd=C:\Users\Administrator\AppData\Local\Temp\tmpdybyn8c4 argv=['validate', '--scenario', 'C:\\Users\\Administrator\\AppData\\Local\\Temp\\tmpdybyn8c4\\scenarios\\gui_validate.yaml', '--profile', 'default']
+2026-07-20 17:27:02.082 INFO END command=validate exit_code=0

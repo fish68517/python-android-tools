@@ -1,0 +1,26 @@
+pluginManagement {
+    repositories {
+        maven {
+            url 'https://info-maven.apps.saic-gm.com/repository/maven-public/'
+            allowInsecureProtocol = true
+        }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        maven {
+            url 'https://info-maven.apps.saic-gm.com/repository/maven-public/'
+            allowInsecureProtocol = true
+        }
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "CanTestRunnerTestBridge"
+include ":app"

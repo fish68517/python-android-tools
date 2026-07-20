@@ -1,0 +1,27 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.patac.testbridge"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.patac.testbridge"
+        minSdk 32
+        targetSdk 34
+        versionCode 1
+        versionName "0.1.0"
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    compileOnly "com.patac.framework:patacframework_vcupro:+"
+    compileOnly "com.bosch.framework:framework_vcupro:14.v4.2539.5"
+    compileOnly "com.patac.framework:android.car_vcupro:14.v4.2432.6"
+}
